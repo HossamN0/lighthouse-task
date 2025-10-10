@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ApplicationFile extends Model
 {
+    protected $fillable = [
+        'application_id',
+        'file'
+    ];
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class);

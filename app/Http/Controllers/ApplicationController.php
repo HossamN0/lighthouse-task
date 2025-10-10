@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Data\ApplicationPdfData;
 use App\Http\Requests\Application\StoreApplicationRequest;
 use App\Models\Application;
+use App\Models\ApplicationFile;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ApplicationController extends Controller
 {
@@ -29,7 +33,30 @@ class ApplicationController extends Controller
      */
     public function store(StoreApplicationRequest $request)
     {
-        dd($request->all());
+        $user = Auth::user();
+        $validated = $request->validated();
+        DB::beginTransaction();
+        try {
+            $application = Application::create([
+                'user_id' => $user->id,
+                'comment' => $validated['comment'],
+            ]);
+
+            foreach ($validated['files'] as $index => $file) {
+                if ($request->hasFile('files.' . $index)) {
+                    $filePath = $request->file('files.' . $index)->store('applications', 'r2');
+                }
+                ApplicationFile::create([
+                    'application_id' => $application->id,
+                    'file' => $filePath
+                ]);
+            }
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+        return redirect(route('dashboard', absolute: false));
     }
 
     /**
