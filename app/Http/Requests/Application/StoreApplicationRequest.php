@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Application;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Contracts\Validation\Validator;
 
 class StoreApplicationRequest extends FormRequest
 {
@@ -27,5 +29,19 @@ class StoreApplicationRequest extends FormRequest
             'files' => ['required', 'array', 'min:1', 'max:5'],
             'files.*' => ['required', 'mimetypes:image/jpeg,image/png,image/jpg,application/pdf', 'max:2048'],
         ];
+    }
+
+    protected function failedValidation(Validator $validator)
+    {
+        if ($this->expectsJson()) {
+            throw new HttpResponseException(
+                response()->json([
+                    'message' => 'Validation failed',
+                    'errors' => $validator->errors()
+                ], 422)
+            );
+        }
+
+        parent::failedValidation($validator);
     }
 }

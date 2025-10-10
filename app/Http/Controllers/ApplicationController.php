@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Data\ApplicationPdfData;
 use App\Http\Requests\Application\StoreApplicationRequest;
+use App\Mail\ApplicationSubmittedMail;
 use App\Models\Application;
 use App\Models\ApplicationFile;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class ApplicationController extends Controller
 {
@@ -42,16 +45,32 @@ class ApplicationController extends Controller
                 'comment' => $validated['comment'],
             ]);
 
+            $files = [];
             foreach ($validated['files'] as $index => $file) {
                 if ($request->hasFile('files.' . $index)) {
                     $filePath = $request->file('files.' . $index)->store('applications', 'r2');
+                    $appFile = ApplicationFile::create([
+                        'application_id' => $application->id,
+                        'file' => $filePath
+                    ]);
+                    $files[] = $appFile;
                 }
-                ApplicationFile::create([
-                    'application_id' => $application->id,
-                    'file' => $filePath
+            }
+            $pdf = Pdf::loadView('pdf.application', [
+                'user' => $user,
+                'application' => $application,
+                'files' => $files
+            ]);
+            $pdfPath = storage_path('app/pdf/application-' . $application->id . '.pdf');
+            $pdf->save($pdfPath);
+            Mail::to(env('MAIL_FROM_ADDRESS'))->send(new ApplicationSubmittedMail($application, $user, $pdfPath));
+            unlink($pdfPath);
+            DB::commit();
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Application submitted successfully'
                 ]);
             }
-            DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
